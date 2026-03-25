@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trình Tạo Tên Ngẫu Nhiên Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Lexend', sans-serif;
+            background-color: #f0f9f6;
+        }
+        .btn-orange { background-color: #ffb938; color: white; }
+        .btn-green { background-color: #4ade80; color: white; }
+        .btn-teal { background-color: #2dd4bf; color: white; }
+        .card-shadow { box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1); }
+        .modal-overlay { background-color: rgba(0,0,0,0.4); backdrop-filter: blur(4px); transition: all 0.3s; }
+        
+        /* Tô vàng các item trùng lặp */
+        .duplicate-item { border: 2px solid #facc15 !important; background-color: #fef9c3 !important; }
+        
+        #data-items-container::-webkit-scrollbar, #saved-list::-webkit-scrollbar { width: 6px; }
+        #data-items-container::-webkit-scrollbar-thumb, #saved-list::-webkit-scrollbar-thumb { background: #2dd4bf; border-radius: 10px; }
+
+        .view-transition {
+            transition: opacity 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <div id="app" class="w-full max-w-2xl">
+        <!-- HEADER BUTTONS -->
+        <div id="header-nav" class="flex justify-between items-center mb-6 w-full px-2">
+            <div class="flex gap-3">
+                <button onclick="navigate('add-content-menu')" class="btn-orange px-5 py-2 rounded-full font-bold flex items-center shadow-md hover:opacity-90 transition text-sm sm:text-base">
+                    <i class="fas fa-plus-circle mr-2"></i> Thêm nội dung
+                </button>
+                <button onclick="navigate('saved-names')" class="btn-orange px-5 py-2 rounded-full font-bold flex items-center shadow-md hover:opacity-90 transition text-sm sm:text-base">
+                    <i class="fas fa-book-open mr-2"></i> Tên đã lưu
+                </button>
+            </div>
+            <div class="flex gap-2">
+                <button id="home-btn" onclick="navigate('main')" class="hidden bg-white text-gray-600 p-3 rounded-full shadow-md hover:text-orange-500 transition border border-gray-100">
+                    <i class="fas fa-home text-xl"></i>
+                </button>
+                <button onclick="openSettings()" class="bg-white text-gray-600 p-3 rounded-full shadow-md hover:text-teal-500 transition border border-gray-100">
+                    <i class="fas fa-cog text-xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- MAIN VIEW -->
+        <div id="view-main" class="view">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 card-shadow mb-6 border border-white/50">
+                <div class="space-y-4 sm:space-y-6">
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-600 font-semibold">Số lượng chữ:</span>
+                        <input type="number" id="word-count" value="2" min="1" max="10" class="border-2 border-teal-400 rounded-2xl px-4 py-1 w-24 text-center focus:outline-none text-teal-600 font-bold" onchange="saveSettingsToLocal()">
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-600 font-semibold">Chữ phụ:</span>
+                        <input type="text" id="prefix-text" placeholder="Ví dụ: Sông, Làng, Phố..." class="border-2 border-teal-400 rounded-2xl px-4 py-1 flex-1 ml-4 focus:outline-none text-teal-600" oninput="saveSettingsToLocal()">
+                    </div>
+                    <!-- Kiểu tên Dropdown -->
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-600 font-semibold">Kiểu tên:</span>
+                        <select id="name-style" class="border-2 border-teal-400 rounded-2xl px-4 py-1 flex-1 ml-4 focus:outline-none text-teal-600 font-bold bg-white" onchange="saveSettingsToLocal()">
+                            <option value="none">Không</option>
+                            <option value="coPhong">Cổ phong</option>
+                            <option value="hienDai">Hiện đại</option>
+                            <option value="danDa">Dân dã</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONTAINER CHỨA 5 KẾT QUẢ -->
+            <div id="result-container" class="mb-6 flex flex-col gap-2 justify-center min-h-[140px]">
+                <div class="bg-teal-400 text-white text-2xl font-black py-8 px-4 rounded-3xl text-center shadow-lg">
+                    Bắt đầu tạo...
+                </div>
+            </div>
+
+            <div class="flex justify-center mb-6">
+                <button onclick="generateName()" class="bg-orange-500 text-white px-16 py-4 rounded-full font-black text-xl shadow-xl hover:scale-105 active:scale-95 transition flex items-center uppercase tracking-wider w-full sm:w-auto justify-center">
+                    <i class="fas fa-wand-magic-sparkles mr-3"></i> Tạo ngay
+                </button>
+            </div>
+        </div>
+
+        <!-- VIEW: ADD CONTENT MENU -->
+        <div id="view-add-content-menu" class="view hidden">
+            <div class="flex flex-col items-center">
+                <div class="bg-orange-400 text-white px-12 py-3 rounded-full font-bold text-xl shadow-lg mb-8">
+                    Thêm nội dung
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
+                    <button onclick="openDataView('location')" class="bg-white border-2 border-green-400 text-green-600 p-6 rounded-3xl font-bold shadow-sm hover:bg-green-50 transition text-lg flex flex-col items-center text-center">
+                        <i class="fas fa-map-marker-alt mb-2 text-2xl"></i> Tên địa danh
+                    </button>
+                    <button onclick="openDataView('person')" class="bg-white border-2 border-green-400 text-green-600 p-6 rounded-3xl font-bold shadow-sm hover:bg-green-50 transition text-lg flex flex-col items-center text-center">
+                        <i class="fas fa-user mb-2 text-2xl"></i> Tên người
+                    </button>
+                    <button onclick="openDataView('ethnic')" class="bg-white border-2 border-green-400 text-green-600 p-6 rounded-3xl font-bold shadow-sm hover:bg-green-50 transition text-lg flex flex-col items-center text-center">
+                        <i class="fas fa-users mb-2 text-2xl"></i> Tên dân tộc
+                    </button>
+                    <button onclick="navigate('style-menu')" class="bg-white border-2 border-purple-400 text-purple-600 p-6 rounded-3xl font-bold shadow-sm hover:bg-purple-50 transition text-lg flex flex-col items-center text-center">
+                        <i class="fas fa-layer-group mb-2 text-2xl"></i> Quy tắc phân loại
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: STYLE CATEGORY MENU -->
+        <div id="view-style-menu" class="view hidden">
+            <div class="flex flex-col items-center">
+                <div class="bg-purple-400 text-white px-12 py-3 rounded-full font-bold text-xl shadow-lg mb-8 text-center">
+                    Quy tắc phân loại dữ liệu
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
+                    <button onclick="openDataView('coPhong')" class="bg-white border-2 border-purple-400 text-purple-600 p-6 rounded-3xl font-bold shadow-sm hover:bg-purple-50 transition text-lg flex flex-col items-center text-center">
+                        <i class="fas fa-scroll mb-2 text-2xl"></i> Từ cổ phong
+                    </button>
+                    <button onclick="openDataView('hienDai')" class="bg-white border-2 border-purple-400 text-purple-600 p-6 rounded-3xl font-bold shadow-sm hover:bg-purple-50 transition text-lg flex flex-col items-center text-center">
+                        <i class="fas fa-city mb-2 text-2xl"></i> Từ hiện đại
+                    </button>
+                    <button onclick="openDataView('danDa')" class="bg-white border-2 border-purple-400 text-purple-600 p-6 rounded-3xl font-bold shadow-sm hover:bg-purple-50 transition text-lg flex flex-col items-center text-center">
+                        <i class="fas fa-leaf mb-2 text-2xl"></i> Từ dân dã
+                    </button>
+                </div>
+                <button onclick="navigate('add-content-menu')" class="mt-8 bg-gray-200 text-gray-600 px-6 py-2 rounded-xl font-bold hover:bg-gray-300 transition">
+                    <i class="fas fa-arrow-left mr-2"></i> Quay lại
+                </button>
+            </div>
+        </div>
+
+        <!-- VIEW: DATA LIST -->
+        <div id="view-data-list" class="view hidden">
+            <div class="flex flex-col items-center">
+                <div class="flex justify-between w-full items-center mb-6">
+                    <div class="flex gap-2 overflow-x-auto pb-2 w-full no-scrollbar">
+                        <button onclick="showAddModal()" class="whitespace-nowrap bg-green-500 text-white px-4 py-2 rounded-xl font-bold shadow-md hover:bg-green-600 transition text-sm">
+                            <i class="fas fa-plus mr-1"></i> Thủ công
+                        </button>
+                        <label class="whitespace-nowrap bg-blue-500 text-white px-4 py-2 rounded-xl font-bold shadow-md hover:bg-blue-600 transition text-sm cursor-pointer">
+                            <i class="fas fa-file-import mr-1"></i> Nhập Excel
+                            <input type="file" id="excel-input" class="hidden" accept=".xlsx, .xls" onchange="handleExcel(event)">
+                        </label>
+                        <button onclick="exportCurrentDataToExcel()" class="whitespace-nowrap bg-indigo-500 text-white px-4 py-2 rounded-xl font-bold shadow-md hover:bg-indigo-600 transition text-sm">
+                            <i class="fas fa-file-export mr-1"></i> Xuất Excel
+                        </button>
+                        <button onclick="confirmDedupe()" class="whitespace-nowrap bg-yellow-500 text-white px-4 py-2 rounded-xl font-bold shadow-md hover:bg-yellow-600 transition text-sm">
+                            <i class="fas fa-broom mr-1"></i> Xóa trùng
+                        </button>
+                        <button onclick="confirmClearAll()" class="whitespace-nowrap bg-red-500 text-white px-4 py-2 rounded-xl font-bold shadow-md hover:bg-red-600 transition text-sm">
+                            <i class="fas fa-trash-alt mr-1"></i> Xóa hết
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="data-title" class="text-2xl font-black text-gray-800 mb-2 border-b-4 border-orange-400 pb-2">
+                    Danh sách dữ liệu
+                </div>
+                <div id="duplicate-badge" class="hidden text-yellow-600 px-3 py-1 rounded-lg text-xs font-bold animate-pulse mb-4">
+                    Phát hiện mục trùng lặp!
+                </div>
+
+                <div id="data-items-container" class="w-full bg-white/60 backdrop-blur rounded-3xl p-6 grid grid-cols-2 sm:grid-cols-3 gap-3 border border-white max-h-[500px] overflow-y-auto">
+                    <!-- Items inserted by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: SAVED NAMES -->
+        <div id="view-saved-names" class="view hidden">
+            <div class="flex flex-col items-center w-full">
+                <div class="bg-orange-400 text-white px-12 py-3 rounded-full font-bold text-xl shadow-lg mb-6">
+                    Tên đã lưu
+                </div>
+                
+                <div class="w-full flex justify-end mb-4 pr-2">
+                    <button onclick="exportSavedToExcel()" class="bg-indigo-500 text-white px-5 py-2 rounded-xl font-bold shadow-md hover:bg-indigo-600 transition flex items-center">
+                        <i class="fas fa-file-excel mr-2"></i> Xuất Excel
+                    </button>
+                </div>
+
+                <div id="saved-list" class="w-full bg-white/60 backdrop-blur rounded-3xl p-6 space-y-3 border border-white max-h-[500px] overflow-y-auto">
+                    <!-- Saved names inserted by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: SETTINGS -->
+    <div id="modal-settings" class="fixed inset-0 modal-overlay hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-md card-shadow border border-gray-100">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-black text-gray-800">Cấu hình Logic</h3>
+                <button onclick="closeSettings()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times text-xl"></i></button>
+            </div>
+
+            <div class="space-y-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="font-bold text-gray-700">Chế độ tên địa danh</p>
+                        <p class="text-[10px] text-gray-400">Sử dụng dữ liệu tên địa danh</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-use-location" class="sr-only peer" onchange="updateLogicState()">
+                        <div class="w-12 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-400"></div>
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="font-bold text-gray-700">Chế độ tên người</p>
+                        <p class="text-[10px] text-gray-400">Sử dụng dữ liệu tên người</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-use-person" class="sr-only peer" onchange="updateLogicState()">
+                        <div class="w-12 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-400"></div>
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="font-bold text-gray-700">Chế độ tên dân tộc</p>
+                        <p class="text-[10px] text-gray-400">Sử dụng dữ liệu dân tộc</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-use-ethnic" class="sr-only peer" onchange="updateLogicState()">
+                        <div class="w-12 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-400"></div>
+                    </label>
+                </div>
+
+                <hr class="border-gray-100">
+
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="font-bold text-gray-700">Cố định vị trí chữ</p>
+                        <p class="text-[10px] text-gray-400">Chữ 1 -> Vị trí 1, Chữ 2 -> Vị trí 2</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-fixed-pos" class="sr-only peer" onchange="updateLogicState()">
+                        <div class="w-12 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-400"></div>
+                    </label>
+                </div>
+            </div>
+            <button onclick="closeSettings()" class="w-full mt-8 btn-teal py-4 rounded-2xl font-black shadow-lg uppercase">Xác nhận</button>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD DATA -->
+    <div id="modal-add" class="fixed inset-0 modal-overlay hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-md card-shadow text-center">
+            <h3 id="modal-title" class="text-xl font-bold mb-2">Thêm nội dung</h3>
+            <p class="text-gray-400 mb-6 text-sm">Nhập cụm từ (Ví dụ: Hoàng Hà)</p>
+            <input type="text" id="new-data-input" 
+                class="w-full border-2 border-purple-100 rounded-2xl px-4 py-4 mb-6 focus:outline-none focus:border-purple-400 text-center text-xl font-medium placeholder:text-gray-200" 
+                placeholder="Nhập vào đây..."
+                onkeyup="if(event.key === 'Enter') confirmAddData()">
+            <div class="flex gap-3">
+                <button onclick="confirmAddData()" class="flex-1 btn-green py-4 rounded-2xl font-bold shadow-md">Lưu tiếp</button>
+                <button onclick="closeModal()" class="flex-1 bg-gray-50 text-gray-500 py-4 rounded-2xl font-bold border border-gray-100">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CONFIRM CLEAR -->
+    <div id="modal-clear-confirm" class="fixed inset-0 modal-overlay hidden flex items-center justify-center p-4 z-[60]">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-sm card-shadow text-center">
+            <div class="text-red-500 text-5xl mb-4"><i class="fas fa-exclamation-triangle"></i></div>
+            <h3 class="text-xl font-bold mb-4">Bạn có chắc chắn muốn xóa toàn bộ dữ liệu không?</h3>
+            <div class="flex gap-3">
+                <button onclick="executeClearAll()" class="flex-1 bg-red-500 text-white py-3 rounded-2xl font-bold shadow-md">Xóa tất cả</button>
+                <button onclick="hideClearConfirm()" class="flex-1 bg-gray-100 text-gray-500 py-3 rounded-2xl font-bold">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CONFIRM DEDUPE -->
+    <div id="modal-dedupe-confirm" class="fixed inset-0 modal-overlay hidden flex items-center justify-center p-4 z-[60]">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-sm card-shadow text-center">
+            <div class="text-yellow-500 text-5xl mb-4"><i class="fas fa-broom"></i></div>
+            <h3 class="text-xl font-bold mb-4">Bạn có chắc chắn muốn xóa những dữ liệu trùng?</h3>
+            <div class="flex gap-3">
+                <button onclick="executeDedupe()" class="flex-1 bg-yellow-500 text-white py-3 rounded-2xl font-bold shadow-md">Xóa</button>
+                <button onclick="hideDedupeConfirm()" class="flex-1 bg-gray-100 text-gray-500 py-3 rounded-2xl font-bold">Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: DEDUPE RESULT -->
+    <div id="modal-dedupe-result" class="fixed inset-0 modal-overlay hidden flex items-center justify-center p-4 z-70">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-sm card-shadow text-center">
+            <div class="text-green-500 text-5xl mb-4"><i class="fas fa-check-circle"></i></div>
+            <h3 id="dedupe-result-msg" class="text-xl font-bold mb-6">Đã xóa 0 mục trùng</h3>
+            <button onclick="hideDedupeResult()" class="w-full bg-green-500 text-white py-3 rounded-2xl font-bold shadow-md">OK</button>
+        </div>
+    </div>
+
+    <!-- NOTIFICATION -->
+    <div id="toast" class="fixed bottom-10 bg-gray-900/90 text-white px-8 py-3 rounded-full transition-all opacity-0 translate-y-10 pointer-events-none z-[100] font-medium shadow-2xl">
+        Thông báo
+    </div>
+
+    <script>
+        const DEFAULT_DATA = {
+            locations: ["Thiên An", "Cam Giá", "Bố Chính", "Bình Nguyên", "Cát Châu", "Uất Lâm", "Tượng Lâm", "Vô Thiết", "Khúc Dương", "Mê Linh", "Kim Thành", "Hòa An"],
+            persons: ["Văn Lang", "Âu Lạc", "Lý Nam", "Triệu Việt", "Phùng Hưng", "Mai Thúc"],
+            ethnics: ["Kinh", "Tày", "Thái", "Mường", "H'Mông", "Dao"],
+            coPhongs: ["Thiên", "Nguyệt", "Băng", "Dạ", "Tuyết", "Phong", "Hàn", "Mộng", "Ly", "Vô", "Cát"],
+            hienDais: ["Thành", "Phố", "Gia", "Bảo", "Minh", "Nhật", "Hải", "Đăng", "Tuấn", "Kiệt"],
+            danDas: ["Bèo", "Mây", "Làng", "Bản", "Thôn", "Chợ", "Ngõ", "Rơm", "Đồng", "Ruộng"],
+            saved: [],
+            settings: {
+                useLocation: true,
+                usePerson: false,
+                useEthnic: false,
+                fixedPosition: true,
+                wordCount: 2,
+                prefixText: "",
+                nameStyle: "none"
+            },
+            currentDataType: 'location'
+        };
+
+        let appData = { ...DEFAULT_DATA };
+
+        function initApp() {
+            const savedData = localStorage.getItem('random_name_app_data_v3');
+            if (savedData) {
+                try {
+                    const parsed = JSON.parse(savedData);
+                    appData = { ...DEFAULT_DATA, ...parsed };
+                    appData.settings = { ...DEFAULT_DATA.settings, ...parsed.settings };
+
+                    document.getElementById('word-count').value = appData.settings.wordCount || 2;
+                    document.getElementById('prefix-text').value = appData.settings.prefixText || "";
+                    document.getElementById('name-style').value = appData.settings.nameStyle || "none";
+                } catch (e) { console.error(e); }
+            }
+        }
+
+        function syncStorage() {
+            localStorage.setItem('random_name_app_data_v3', JSON.stringify(appData));
+        }
+
+        function navigate(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+            document.getElementById('view-' + viewId).classList.remove('hidden');
+            const homeBtn = document.getElementById('home-btn');
+            viewId === 'main' ? homeBtn.classList.add('hidden') : homeBtn.classList.remove('hidden');
+            if (viewId === 'saved-names') renderSavedNames();
+        }
+
+        function openSettings() {
+            document.getElementById('setting-use-location').checked = appData.settings.useLocation;
+            document.getElementById('setting-use-person').checked = appData.settings.usePerson;
+            document.getElementById('setting-use-ethnic').checked = appData.settings.useEthnic;
+            document.getElementById('setting-fixed-pos').checked = appData.settings.fixedPosition;
+            document.getElementById('modal-settings').classList.remove('hidden');
+        }
+
+        function closeSettings() { document.getElementById('modal-settings').classList.add('hidden'); }
+
+        function updateLogicState() {
+            appData.settings.useLocation = document.getElementById('setting-use-location').checked;
+            appData.settings.usePerson = document.getElementById('setting-use-person').checked;
+            appData.settings.useEthnic = document.getElementById('setting-use-ethnic').checked;
+            appData.settings.fixedPosition = document.getElementById('setting-fixed-pos').checked;
+            syncStorage();
+        }
+
+        function saveSettingsToLocal() {
+            appData.settings.wordCount = parseInt(document.getElementById('word-count').value) || 2;
+            appData.settings.prefixText = document.getElementById('prefix-text').value.trim();
+            appData.settings.nameStyle = document.getElementById('name-style').value;
+            syncStorage();
+        }
+
+        /* ----- VÁ LỖI XUẤT EXCEL CHO APP ANDROID (APK) ----- */
+        async function exportToExcel(dataArray, fileName) {
+            if (!dataArray || dataArray.length === 0) {
+                showToast("Danh sách trống!");
+                return;
+            }
+            try {
+                // Tạo file Excel bằng SheetJS
+                const wsData = dataArray.map(item => [item]); 
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Danh_sach");
+                
+                // Đóng gói thành Blob (dữ liệu file thô) thay vì lưu trực tiếp
+                const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                const file = new File([blob], `${fileName}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+                // Kiểm tra xem thiết bị có hỗ trợ API Chia Sẻ File (Web Share API) không - Thường có trên Điện thoại/APK
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    // Gọi menu Share của hệ điều hành (cho phép lưu vào máy, gửi Zalo, Messenger, Drive...)
+                    await navigator.share({
+                        files: [file],
+                        title: fileName,
+                        text: 'Danh sách tạo từ ứng dụng'
+                    });
+                    showToast("Đã mở menu chia sẻ/lưu file!");
+                } else {
+                    // CÁCH CŨ: Dành cho Laptop/Trình duyệt web thông thường
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    document.body.appendChild(a);
+                    a.style = "display: none";
+                    a.href = url;
+                    a.download = `${fileName}.xlsx`;
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    showToast("Đã tải file xuống!");
+                }
+            } catch (error) {
+                console.error("Lỗi khi xuất file:", error);
+                if (error.name !== 'AbortError') {
+                    showToast("Lỗi xuất file. Đảm bảo bạn đã cấp quyền bộ nhớ cho ứng dụng!");
+                }
+            }
+        }
+
+        function exportSavedToExcel() { exportToExcel(appData.saved, "Danh_Sach_Ten_Da_Luu"); }
+        function exportCurrentDataToExcel() {
+            const list = getListByType(appData.currentDataType);
+            const titles = { location: 'Dia_Danh', person: 'Ten_Nguoi', ethnic: 'Ten_Dan_Toc', coPhong: 'Co_Phong', hienDai: 'Hien_Dai', danDa: 'Dan_Da' };
+            exportToExcel(list, `Du_Lieu_${titles[appData.currentDataType]}`);
+        }
+
+        function handleExcel(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const workbook = XLSX.read(evt.target.result, { type: 'binary' });
+                    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    let count = 0;
+                    json.forEach(row => {
+                        row.forEach(cell => {
+                            if (cell && cell.toString().trim()) {
+                                const val = cell.toString().trim();
+                                const list = getListByType(appData.currentDataType);
+                                if (!list.includes(val)) { list.push(val); count++; }
+                            }
+                        });
+                    });
+                    renderDataItems();
+                    syncStorage();
+                    showToast(`Đã nhập ${count} mục mới`);
+                } catch (err) { showToast("Lỗi đọc file!"); }
+                e.target.value = "";
+            };
+            reader.readAsBinaryString(file);
+        }
+
+        function generateName() {
+            const prefix = document.getElementById('prefix-text').value.trim();
+            const count = parseInt(document.getElementById('word-count').value) || 2;
+            let sourcePools = [];
+            
+            if (appData.settings.useLocation) sourcePools.push(...appData.locations);
+            if (appData.settings.usePerson) sourcePools.push(...appData.persons);
+            if (appData.settings.useEthnic) sourcePools.push(...appData.ethnics);
+            
+            if (sourcePools.length === 0) {
+                showToast("Dữ liệu gốc rỗng! Hãy bật ít nhất 1 chế độ trong Cấu hình Logic.");
+                return;
+            }
+
+            let listPos1 = [], listPos2 = [], allWords = [];
+            sourcePools.forEach(phrase => {
+                const parts = phrase.trim().split(/\s+/);
+                if (parts.length >= 1) listPos1.push(parts[0]);
+                if (parts.length >= 2) listPos2.push(parts[1]);
+                allWords.push(...parts);
+            });
+
+            // Lọc theo kiểu tên (Quy tắc phân loại)
+            const style = appData.settings.nameStyle;
+            if (style !== 'none') {
+                const styleList = appData[style + 's'] || [];
+                const styleWordSet = new Set();
+                
+                // Tách kho từ quy tắc thành từng chữ lẻ để dễ bề so khớp
+                styleList.forEach(phrase => {
+                    phrase.trim().split(/\s+/).forEach(w => styleWordSet.add(w.toLowerCase()));
+                });
+
+                const filterFn = w => styleWordSet.has(w.toLowerCase());
+                
+                listPos1 = listPos1.filter(filterFn);
+                listPos2 = listPos2.filter(filterFn);
+                allWords = allWords.filter(filterFn);
+
+                if (allWords.length === 0) {
+                    showToast("Không tìm thấy từ nào thỏa mãn quy tắc lọc! Hãy thêm dữ liệu hoặc đổi kiểu tên.");
+                    return;
+                }
+            }
+
+            // Đảm bảo tạo ra đủ 5 tên khác nhau, và không trùng chữ trong cùng 1 tên
+            let generatedNames = new Set();
+            let attempts = 0;
+            const targetResults = 5;
+
+            while (generatedNames.size < targetResults && attempts < 200) {
+                attempts++;
+                let currentNameWords = new Set(); // Chống lặp chữ trong cùng 1 tên
+                let resultWords = [];
+                let failed = false;
+
+                for (let i = 0; i < count; i++) {
+                    let pool = [];
+                    if (appData.settings.fixedPosition) {
+                        if (i === 0 && listPos1.length > 0) pool = listPos1;
+                        else if (i === 1 && listPos2.length > 0) pool = listPos2;
+                        else pool = allWords;
+                    } else {
+                        pool = allWords;
+                    }
+
+                    // Loại bỏ các chữ đã được dùng trong tên đang tạo
+                    let availableInPool = pool.filter(w => !currentNameWords.has(w.toLowerCase()));
+                    
+                    if (availableInPool.length === 0) {
+                        failed = true; // Không còn chữ nào thỏa mãn để ráp tiếp
+                        break; 
+                    }
+
+                    let picked = availableInPool[Math.floor(Math.random() * availableInPool.length)];
+                    currentNameWords.add(picked.toLowerCase());
+                    resultWords.push(picked);
+                }
+
+                if (!failed && resultWords.length === count) {
+                    let finalName = (prefix ? prefix + " " : "") + resultWords.join(' ');
+                    generatedNames.add(finalName);
+                }
+            }
+
+            const resultsArray = Array.from(generatedNames);
+            if (resultsArray.length === 0) {
+                showToast("Số lượng từ không đủ để tạo tên khác biệt!");
+            } else {
+                renderResults(resultsArray);
+                if (resultsArray.length < targetResults) {
+                    showToast(`Chỉ đủ dữ liệu để tạo ra ${resultsArray.length} tên khác biệt.`);
+                }
+            }
+        }
+
+        function renderResults(names) {
+            const container = document.getElementById('result-container');
+            container.innerHTML = '';
+            names.forEach(name => {
+                const div = document.createElement('div');
+                div.className = "bg-teal-50 border border-teal-200 text-teal-800 text-[17px] font-bold py-2 px-5 rounded-2xl flex items-center justify-between shadow-sm transform transition-all hover:scale-[1.02]";
+                div.innerHTML = `<span>${name}</span><div class="flex gap-4">
+                    <button onclick="copyToClipboard('${name}')" class="text-teal-400 hover:text-teal-600"><i class="fas fa-copy"></i></button>
+                    <button onclick="saveSpecificResult('${name}')" class="text-orange-400 hover:text-orange-600"><i class="fas fa-save"></i></button>
+                </div>`;
+                container.appendChild(div);
+            });
+        }
+
+        function copyToClipboard(text) {
+            const el = document.createElement('textarea');
+            el.value = text; document.body.appendChild(el);
+            el.select(); document.execCommand('copy');
+            document.body.removeChild(el);
+            showToast("Đã copy: " + text);
+        }
+
+        function saveSpecificResult(name) {
+            if (!appData.saved.includes(name)) {
+                appData.saved.unshift(name); syncStorage(); showToast("Đã lưu: " + name);
+            } else showToast("Tên này đã có!");
+        }
+
+        function getListByType(type) { return appData[type + 's']; }
+
+        function openDataView(type) {
+            appData.currentDataType = type;
+            const titles = { 
+                location: 'Tên Địa Danh', person: 'Tên Người', ethnic: 'Tên Dân Tộc',
+                coPhong: 'Từ Cổ Phong', hienDai: 'Từ Hiện Đại', danDa: 'Từ Dân Dã'
+            };
+            document.getElementById('data-title').innerText = titles[type];
+            renderDataItems(); 
+            navigate('data-list');
+        }
+
+        function renderDataItems() {
+            const container = document.getElementById('data-items-container');
+            const list = getListByType(appData.currentDataType);
+            container.innerHTML = '';
+            
+            // Xử lý phát hiện trùng lặp với các danh sách khac
+            const otherItems = new Set();
+            ['locations', 'persons', 'ethnics', 'coPhongs', 'hienDais', 'danDas']
+                .filter(k => k !== appData.currentDataType + 's')
+                .forEach(k => (appData[k] || []).forEach(i => otherItems.add(i)));
+            
+            const counts = {}; 
+            list.forEach(x => counts[x] = (counts[x] || 0) + 1);
+            
+            let hasDup = false;
+            list.forEach((item, index) => {
+                const isDup = counts[item] > 1 || otherItems.has(item);
+                if (isDup) hasDup = true;
+                const div = document.createElement('div');
+                div.className = `bg-white p-3 rounded-2xl flex items-center justify-between shadow-sm border border-gray-50 ${isDup ? 'duplicate-item' : ''}`;
+                div.innerHTML = `<div class="flex flex-col truncate pr-2"><span class="font-medium text-gray-700 truncate text-sm">${item}</span>
+                    ${isDup ? '<span class="text-[9px] text-yellow-600 font-bold uppercase mt-0.5">Trùng lặp</span>' : ''}</div>
+                    <button onclick="deleteDataItem(${index})" class="text-gray-300 hover:text-red-500 px-1"><i class="fas fa-times-circle"></i></button>`;
+                container.appendChild(div);
+            });
+            document.getElementById('duplicate-badge').classList.toggle('hidden', !hasDup);
+        }
+
+        function deleteDataItem(index) { getListByType(appData.currentDataType).splice(index, 1); renderDataItems(); syncStorage(); }
+        function confirmClearAll() { document.getElementById('modal-clear-confirm').classList.remove('hidden'); }
+        function hideClearConfirm() { document.getElementById('modal-clear-confirm').classList.add('hidden'); }
+        function executeClearAll() { getListByType(appData.currentDataType).length = 0; renderDataItems(); syncStorage(); hideClearConfirm(); }
+
+        function confirmDedupe() { document.getElementById('modal-dedupe-confirm').classList.remove('hidden'); }
+        function hideDedupeConfirm() { document.getElementById('modal-dedupe-confirm').classList.add('hidden'); }
+        function hideDedupeResult() { document.getElementById('modal-dedupe-result').classList.add('hidden'); }
+
+        function executeDedupe() {
+            const list = getListByType(appData.currentDataType);
+            const initialLen = list.length;
+            const otherItems = new Set();
+            ['locations', 'persons', 'ethnics', 'coPhongs', 'hienDais', 'danDas']
+                .filter(k => k !== appData.currentDataType + 's')
+                .forEach(k => (appData[k] || []).forEach(i => otherItems.add(i)));
+            
+            const unique = []; const seen = new Set();
+            for (const item of list) {
+                if (!seen.has(item) && !otherItems.has(item)) { seen.add(item); unique.push(item); }
+            }
+            list.length = 0; list.push(...unique);
+            syncStorage(); renderDataItems(); hideDedupeConfirm();
+            document.getElementById('dedupe-result-msg').innerText = `Đã xóa ${initialLen - unique.length} mục trùng`;
+            document.getElementById('modal-dedupe-result').classList.remove('hidden');
+        }
+
+        function showAddModal() {
+            const titles = { 
+                location: 'Thêm địa danh', person: 'Thêm người', ethnic: 'Thêm dân tộc',
+                coPhong: 'Thêm từ cổ phong', hienDai: 'Thêm từ hiện đại', danDa: 'Thêm từ dân dã'
+            };
+            document.getElementById('modal-title').innerText = titles[appData.currentDataType];
+            const input = document.getElementById('new-data-input');
+            input.value = ""; document.getElementById('modal-add').classList.remove('hidden');
+            setTimeout(() => input.focus(), 100);
+        }
+
+        function closeModal() { document.getElementById('modal-add').classList.add('hidden'); }
+        function confirmAddData() {
+            const input = document.getElementById('new-data-input');
+            const val = input.value.trim();
+            if (val) { getListByType(appData.currentDataType).push(val); renderDataItems(); syncStorage(); input.value = ""; input.focus(); }
+        }
+
+        function renderSavedNames() {
+            const container = document.getElementById('saved-list');
+            if (appData.saved.length === 0) {
+                container.innerHTML = '<div class="text-center py-10 text-gray-400"><i class="fas fa-folder-open text-4xl mb-2 opacity-20"></i><p>Chưa có tên nào</p></div>';
+                return;
+            }
+            container.innerHTML = '';
+            appData.saved.forEach((name, index) => {
+                const div = document.createElement('div');
+                div.className = "bg-white p-4 rounded-2xl flex items-center justify-between shadow-sm border border-gray-50";
+                div.innerHTML = `<span class="font-bold text-teal-600 text-lg">${name}</span>
+                    <div class="flex gap-2">
+                        <button onclick="copyToClipboard('${name}')" class="text-gray-300 hover:text-blue-500 p-2 bg-gray-50 rounded-lg"><i class="fas fa-copy"></i></button>
+                        <button onclick="deleteSavedName(${index})" class="text-gray-300 hover:text-red-500 p-2 bg-gray-50 rounded-lg"><i class="fas fa-trash-alt"></i></button>
+                    </div>`;
+                container.appendChild(div);
+            });
+        }
+
+        function deleteSavedName(index) { appData.saved.splice(index, 1); renderSavedNames(); syncStorage(); }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg; toast.classList.remove('opacity-0', 'translate-y-10');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => { toast.classList.remove('opacity-100', 'translate-y-0'); toast.classList.add('opacity-0', 'translate-y-10'); }, 2000);
+        }
+
+        window.onclick = e => { if (e.target.classList.contains('modal-overlay')) document.querySelectorAll('.modal-overlay').forEach(m => m.classList.add('hidden')); }
+        window.onload = initApp;
+    </script>
+</body>
+</html>
